@@ -8,7 +8,7 @@ Select Start to jump. Tap, left-click, or press Space while the game has focus. 
 
 Gap heights vary from the first round. A small gold chevron shows the height of an offscreen opening. Steep climbs get extra horizontal room for several taps. After a steep change or near a narrow opening, the next height change is gentler.
 
-Each landing reveals one of five equally likely fillings, including the original custard. The speaker toggles all audio. The music note toggles only the looping track in assets/konbini.mp3. The browser remembers your preference when local storage is available.
+Each landing reveals one of five equally likely fillings, including the original custard. Open the speaker icon to adjust background music and sound effects independently. Set either slider to zero to mute it. The browser remembers your preference when local storage is available.
 
 Turning the phone pauses a round. Tap once to resume with a jump. The corner button on the start and results screens opens the full-page game from the embedded preview. The standalone page also offers browser fullscreen where supported.
 

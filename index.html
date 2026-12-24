@@ -9,7 +9,7 @@
   <main id="game" tabindex="0" aria-label="Taiyaki Hop. Tap, left click or press Space to jump.">
     <canvas aria-hidden="true"></canvas>
     <div id="score" hidden>0</div>
-    <button id="sound" aria-label="Mute all sound">
+    <button id="sound" aria-label="Sound settings" title="Sound settings" aria-controls="volumes" aria-expanded="false">
       <svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="2.4">
         <path fill="currentColor" d="M3 9H7L12 5V19L7 15H3Z" />
         <path class="waves" d="M16 9Q19 12 16 15M19 6Q25 12 19 18" />
@@ -17,13 +17,10 @@
       </svg>
     </button>
     <audio id="bgm" preload="auto" loop src="assets/konbini.mp3"></audio>
-    <button id="music" aria-label="Mute music">
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="M8 5 21 2v14a3.9 3.3 0 1 1-2.5-3.1V8l-8 1.8v9A3.9 3.3 0 1 1 8 15.7Z" />
-        <path class="slash" d="M3 3L21 21" stroke="#fff9e9" stroke-width="5" />
-        <path class="slash" d="M3 3L21 21" stroke="currentColor" stroke-width="2.5" />
-      </svg>
-    </button>
+    <div id="volumes" hidden>
+      <label>Background music <input id="musicVolume" type="range" value="7"></label>
+      <label>Sound effects <input id="effectsVolume" type="range" value="100"></label>
+    </div>
     <button id="mode" aria-label="Expand game" title="Expand game" hidden>
       <svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="3">
         <path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" />

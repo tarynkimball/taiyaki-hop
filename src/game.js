@@ -184,7 +184,7 @@ game.addEventListener('keydown', (e) => {
   activate();
 });
 game.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !e.isPrimary || e.target.closest('button,a')) return;
+  if (e.button !== 0 || !e.isPrimary || e.target.closest('button,a,#volumes')) return;
   if (round.state !== 'play' && round.state !== 'paused') return;
   e.preventDefault();
   activate();

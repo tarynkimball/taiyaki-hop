@@ -14,7 +14,7 @@ No installation, internet connection, or terminal is needed.
 
 Tap, left-click, or press **Space** to jump. Fly between the paws and stay off the ground. Select **Start Over** to try again.
 
-The speaker button mutes everything. The music note switches just the background music on or off. Music pauses between rounds and resumes when you play again.
+Open the speaker icon to adjust background music and sound effects independently. Set either slider to zero to mute it. Music pauses between rounds and resumes when you play again.
 
 ## Local Top 10
 

@@ -86,10 +86,21 @@ console.log('Screenshots', screenshots);
         return create.call(this);
       };
     });
+    async function setVolume(channel, level) {
+      await page.tap('#sound');
+      await page.fill('#' + channel + 'Volume', String(level));
+      await page.tap('#sound');
+    }
+    assert.equal(await page.evaluate(() => music.volume), 0.07);
     await page.tap('#sound');
+    await page.tap('#effectsVolume');
+    assert.equal(await page.inputValue('#effectsVolume'), '50');
+    await page.tap('#sound');
+    assert.equal(await page.isVisible('#start'), true);
+    await setVolume('effects', 0);
     await page.tap('#start');
     assert.equal(await page.evaluate(() => window.toneCount), 0);
-    await page.tap('#sound');
+    await setVolume('effects', 100);
     await page.touchscreen.tap(180, 400);
     assert.equal(await page.evaluate(() => window.toneCount), 2);
     await page.waitForFunction(() => audioContext.state === 'running');
@@ -104,7 +115,7 @@ console.log('Screenshots', screenshots);
       };
     });
     for (const enabled of [true, false]) {
-      if (!enabled) await page.tap('#sound');
+      if (!enabled) await setVolume('effects', 0);
       await page.evaluate(() => {
         round.reset();
         round.spawn(1);
@@ -115,7 +126,7 @@ console.log('Screenshots', screenshots);
       await page.waitForTimeout(90);
       assert.equal(await page.evaluate(() => window.chimes), 1);
     }
-    await page.tap('#sound');
+    await setVolume('effects', 100);
     await page.evaluate(() => {
       round.reset();
       round.spawn(5);
@@ -127,7 +138,7 @@ console.log('Screenshots', screenshots);
     await page.waitForSelector('.over');
     assert.equal(await page.evaluate(() => window.splats), 1);
     for (let index = 0; index < 5; index++) {
-      if (index === 1) await page.tap('#sound');
+      if (index === 1) await setVolume('effects', 0);
       await page.evaluate((i) => {
         round.reset();
         round.random = () => (i + 0.5) / 5;
@@ -145,21 +156,21 @@ console.log('Screenshots', screenshots);
     }
     assert.equal(await page.evaluate(() => window.chimes), 1);
     assert.equal(await musicPaused(), true);
-    await page.tap('#sound');
-    await page.tap('#music');
+    await setVolume('effects', 100);
+    await setVolume('music', 0);
     await page.reload();
     await page.waitForSelector('#start:enabled');
-    assert.equal(await page.getAttribute('#music', 'aria-label'), 'Unmute music');
+    assert.equal(await page.inputValue('#musicVolume'), '0');
     await page.tap('#start');
     assert.equal(await musicPaused(), true);
     assert.equal(await page.evaluate(() => effectsGain.gain.value), 1);
-    await page.tap('#music');
+    await setVolume('music', 10);
     await page.waitForFunction(() => music.currentTime > 0 && !music.paused);
-    await page.tap('#sound');
-    assert.equal(await musicPaused(), true);
-    assert.equal(await page.evaluate(() => effectsGain.gain.value), 0);
-    await page.tap('#sound');
+    await setVolume('effects', 0);
     assert.equal(await musicPaused(), false);
+    assert.equal(await page.evaluate(() => effectsGain.gain.value), 0);
+    await setVolume('effects', 50);
+    assert.equal(await page.evaluate(() => effectsGain.gain.value), 0.5);
     await checkArcade(page, base, screenshots);
     assert.deepEqual(errors, []);
     console.log(
