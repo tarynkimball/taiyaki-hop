@@ -1,0 +1,18 @@
+# Local exports duplicate the checked-in standalone build.
+*.zip
+/Taiyaki-Wix.txt
+
+# Developer and machine-specific files
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+*.log
+.DS_Store
+Thumbs.db
+.aws/
+.agents/
+.codex/
+.vscode/
+.idea/

@@ -1,0 +1,231 @@
+@font-face {
+  font-family: Fredoka;
+  src: url('../assets/Fredoka.ttf');
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+main {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  font-family: Fredoka, sans-serif;
+  color: #512618;
+  background: #ade8ea;
+  user-select: none;
+  -webkit-user-select: none;
+}
+main {
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  outline: none;
+  container-type: size;
+  --ink: #502317;
+  --control-size: clamp(40px, 6.6cqh, 62px);
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+main.play,
+main.paused {
+  touch-action: pinch-zoom;
+  cursor: pointer;
+}
+h1,
+#actions,
+#status {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  text-align: center;
+  margin: 0;
+}
+h1,
+#score {
+  color: #fff6dd;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.119em var(--ink);
+  text-shadow:
+    0 0.079em var(--ink),
+    0 0.114em var(--ink),
+    0 0.16em #71351b33;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-weight: 400;
+}
+h1 {
+  top: 23%;
+  font-size: min(13cqh, 15cqw);
+  transform: translate(-50%, -50%) rotate(-4deg);
+}
+h1 b {
+  font-weight: 400;
+  color: #ffb54d;
+}
+#score,
+#mode,
+#music,
+#sound {
+  position: absolute;
+  top: max(3cqh, env(safe-area-inset-top));
+}
+#score,
+#mode {
+  right: max(3cqw, env(safe-area-inset-right));
+}
+#score {
+  font-size: clamp(32px, 7cqh, 74px);
+}
+#actions {
+  top: 63%;
+  display: grid;
+  justify-items: center;
+  gap: 2.2cqh;
+}
+[hidden] {
+  display: none !important;
+}
+button {
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+  border: solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline: 4px solid #127a97;
+  outline-offset: 6px;
+}
+button:active {
+  translate: 0 3px;
+}
+#start {
+  font-size: clamp(20px, min(5.1cqh, 10cqw), 56px);
+  border-width: 0.104em;
+  background: #ffb144;
+  border-radius: 2em;
+  min-width: 5.4em;
+  padding: 0.22em 0.82em 0.32em;
+  gap: 0.24em;
+  line-height: 1.14;
+  box-shadow:
+    inset 0 0.115em #ffdb88,
+    inset 0 -0.16em #f18b31,
+    0 0.11em var(--ink),
+    0 0.21em #5e351927;
+}
+#start svg {
+  width: 0.72em;
+  height: 0.72em;
+}
+#mode,
+#music,
+#sound,
+#rotate {
+  width: var(--control-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border-width: 3px;
+  background: #fffae8;
+  box-shadow: 0 3px var(--ink);
+  z-index: 2;
+}
+#hint {
+  font-size: clamp(12px, min(2.6cqh, 4cqw), 25px);
+  color: #532b21;
+  text-shadow: 0 1px #fff8dc;
+}
+.over h1,
+.paused h1 {
+  top: 43%;
+  font-size: min(12cqh, 14cqw);
+}
+.over #actions,
+.paused #actions {
+  top: 61%;
+}
+#status {
+  top: 75%;
+  font-size: 18px;
+}
+@media (pointer: coarse) {
+  #hint {
+    font-size: clamp(14px, 2.6cqh, 24px);
+  }
+}
+#title,
+#score,
+#hint {
+  pointer-events: none;
+}
+
+#sound {
+  left: max(3cqw, env(safe-area-inset-left));
+}
+#music {
+  left: calc(max(3cqw, env(safe-area-inset-left)) + var(--control-size) + 10px);
+}
+.over #mode {
+  right: auto;
+  left: calc(max(3cqw, env(safe-area-inset-left)) + 2 * (var(--control-size) + 10px));
+}
+#music:not(.muted) .slash,
+#sound.muted .waves,
+#sound:not(.muted) .cross {
+  display: none;
+}
+#music:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+body {
+  height: 100dvh;
+}
+#rotate {
+  position: absolute;
+  bottom: max(4cqh, env(safe-area-inset-bottom));
+  right: max(3cqw, env(safe-area-inset-right));
+}
+.rotated main {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+#status:not(:empty) {
+  top: 80%;
+  background: #fff9e9;
+  padding: 6px 12px;
+  border-radius: 14px;
+  font-size: clamp(12px, 3cqh, 18px);
+}
+#status a {
+  color: inherit;
+}
+
+/* Wix can shrink the inline frame to about 344 × 172 on a phone. */
+@media (max-height: 250px) {
+  main { --control-size: 34px; }
+  #start { font-size: 16px; }
+  #actions { top: 65%; }
+  #hint { font-size: 11px; }
+  #score { font-size: 24px; }
+}
