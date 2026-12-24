@@ -1,5 +1,7 @@
 # Taiyaki Hop
 
+This project is just for me to experiment using AI through a whole workflow from ideation, planning to implementation.
+
 ## Play locally
 
 1. Unzip **Taiyaki-Hop.zip**. On Windows, right-click and choose **Extract All**. On Mac, double-click the ZIP.
