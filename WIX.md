@@ -1,59 +1,168 @@
-# Taiyaki Hop on Wix
+# Taiyaki Hop · Wix setup guide
 
-The shared board needs two private CMS collections and two backend files. The game can still run if the board is offline. The repository ships with score writes switched off. No changes take effect on the site until the site owner installs and publishes them.
+**For the owner of [Local Konbini](https://localkonbini.wixsite.com/localkonbini)**
 
-## Before starting
+This guide connects the game to one shared Top 10. Visitors can play without signing in. Scores live in your Wix CMS. You decide which entries to remove.
 
-1. Save the existing embed HTML in a plain text file and keep a copy of any existing backend files. Check for unrelated unpublished edits. Publishing in Wix may release other changes too.
-2. Use a test page first. A page hidden from navigation is still public. Use a duplicate site for full isolation if needed. A duplicate has different URLs, so update the addresses below and rebuild before testing there.
-3. Check the CMS usage in your dashboard. [Wix's free-site quotas](https://dev.wix.com/docs/develop-websites/articles/coding-with-velo/premium-plans/using-velo-with-a-free-wix-site) list 1,000 items, 60 backend requests, 1,000 data reads and 60 data writes per minute across a standard free site. Scores, temporary records and other collections share capacity. A burst of traffic can temporarily disable scoring. Check the actual dashboard before release.
+**Start with writes disabled.** The supplied backend lets you test the connection before accepting scores. The game has passed browser tests with simulated server responses. Your published Wix backend still needs the checks below.
 
-## 1. Create private storage
+## What goes where
 
-In the Wix editor, open **CMS** and create two **multiple-item** collections from scratch. Use the exact collection IDs below. Check field **keys**, including capitalization, even if Wix chooses different display labels.
+Extract the ZIP first. Use a computer with access to the Wix editor, CMS, backend code and publishing. You need no terminal, external database, API key or separate hosting account for the supplied Local Konbini build.
 
-| Collection ID | Field key | Field type | Purpose |
+| File | Destination | What it does |
+| --- | --- | --- |
+| [wix/backend/http-functions.js](wix/backend/http-functions.js) | Velo → Backend → http-functions.js | Reads the Top 10 and checks score submissions |
+| [wix/backend/data.js](wix/backend/data.js) | Velo → Backend → data.js | Records a deleted run's ID so automatic retries cannot restore it |
+| [dist/taiyaki-wix.html](dist/taiyaki-wix.html) | The game's Embed HTML element | Includes the complete game, artwork, audio and shared scoreboard |
+
+In the owner ZIP, the **Copy into Wix** folder contains identical plain-text copies of these three files. Open each copy in a text editor, select all with Ctrl+A or Command+A and copy with Ctrl+C or Command+C. Copy only the contents. The HTML file is about 4 MB and contains long lines of encoded artwork and sound. This is expected.
+
+If working from the GitHub branch instead, download the repository ZIP and extract it. GitHub may truncate the large HTML preview. Use the file on disk. **Use taiyaki-wix.html.** The similarly named taiyaki.html keeps scores in one browser.
+
+## 1. Protect the current game
+
+1. In Wix, open Local Konbini and choose **Edit Site**. Select the current game → **Edit Code** or **Enter Code**. Save its entire contents to a separate text file labeled with today's date. Record the element size and position on desktop and mobile.
+2. Save copies of any existing backend files with the same names as the supplied files. Check for other unpublished edits. Publishing the site may release other changes too.
+3. Create a blank test page on the same site. Leave the existing game alone until Step 7. A page hidden from the menu is still public. The backend and Live collections are shared across this site. If you require a fully isolated duplicate site, see **Changing sites** below before continuing.
+4. Open **Dev Mode → Turn on Dev Mode** in the classic Wix Editor. In Wix Studio, open **Code** in the left sidebar and enable coding if prompted. Menu labels can vary by editor.
+
+Check the site's remaining CMS capacity. [Wix's standard free-site limits](https://dev.wix.com/docs/develop-websites/articles/coding-with-velo/premium-plans/using-velo-with-a-free-wix-site) list 1,000 stored items across the site, 60 backend requests per minute, 1,000 data reads per minute and 60 writes per minute. Other collections and temporary records count too. One submission can use multiple operations. Check your dashboard for the limits that apply to this site.
+
+## 2. Create two private CMS collections
+
+Open **CMS**. Add CMS to the site if prompted. Choose **Create Collection → Start from scratch → Next**. Choose a multiple-item collection. Create each collection below separately. Use the exact names as collection IDs, including capitals. Verify the ID before saving.
+
+### TaiyakiScores
+
+Choose **+ Add Field** for each row below. Check the field key or field ID. This is the value the backend reads, and it can differ from the visible label.
+
+| Display label | Exact field key | Wix field type | Setting |
 | --- | --- | --- | --- |
-| TaiyakiScores | initials | Text | Three letters |
-| TaiyakiScores | score | Number | Points |
-| TaiyakiScores | hidden | Boolean | Checked means removed from public results |
-| TaiyakiGuards | No custom fields | System fields only | Rate limits and deletion markers |
+| Initials | initials | Text | Leave empty |
+| Score | score | Number | Leave empty |
+| Hidden | hidden | Boolean | Unchecked by default |
 
-Wix supplies the ID, creation date and update date automatically. Leave Title optional and do not add required fields. If Sandbox is enabled, verify these settings in the **Live** collections.
+The backend sets all three fields when a player saves. Leave any default Title field optional. Wix provides the system ID, creation date and update date. Do not create extra fields for timestamps or run IDs. Leave the collection empty for the first check.
 
-For **both** collections, open **Permissions & privacy** and select **Advanced**. Keep view, add, update and delete limited to Admin. Clear permissions for everyone else, including members and item creators. Check collaborator roles too. Save and reopen the settings to confirm. Do not attach a public dataset. [Wix collection permissions](https://support.wix.com/en/article/cms-changing-your-collection-permissions) apply even when no page displays the data.
+### TaiyakiGuards
 
-## 2. Install Velo in read-only mode
+Create this as a second multiple-item collection. Leave its default system fields intact. It needs **no custom fields**. It stores temporary submission limits and deletion markers. Leave Title optional. Do not add test rows by hand.
 
-1. Turn on **Dev Mode / Velo** or open the editor's Code panel. Find **Backend**. Use backend JavaScript files, not page code or public web modules.
-2. Create or open **http-functions.js**. Copy [the HTTP functions](wix/backend/http-functions.js) into it. Keep `writesEnabled = false`.
-3. Create or open **data.js** and add [the deletion hook](wix/backend/data.js). It records the ID before a CMS deletion. If either file already contains code, merge the imports and functions. Preserve existing functions and avoid duplicate imports or hook names.
-4. Check that the editor shows no errors. The code uses Wix Data, Wix HTTP Functions and Node's built-in crypto module. No API keys or site secrets go in the embed.
-5. The configured endpoint is `https://localkonbini.wixsite.com/localkonbini/_functions/taiyaki`. The browser origin allowed in the backend is `https://localkonbini-wixsite-com.filesusr.com`. Both game views used this origin in Chrome with a locally substituted build. For another site, update `leaderboardURL` in [the Wix client](src/wix-scores.js) and `gameOrigin` in the backend. Verify the actual Origin request header in both views. Never allow a wildcard or the literal origin `null`.
+### Lock down both collections
 
-## 3. Test reads before accepting scores
+For each collection, choose **More Actions → Permissions & privacy → Advanced**. Use the following settings for **both** collections.
 
-1. Use [dist/taiyaki-wix.html](dist/taiyaki-wix.html). To rebuild it after edits run `node build.mjs --wix`. The file named `taiyaki.html` is for local development only.
-2. Open the Wix HTML in a plain text editor and copy **all** the code. On the test page add an **Embed HTML** element, choose **Enter Code**, paste the HTML and apply. Keep the existing game page unchanged.
-3. With owner approval, publish the test page and backend. Editor Preview alone cannot verify the published HTTP functions.
-4. Open the published test page while signed out. The trophy should become available and display **Read-only** with an empty board. Play a round. There should be no initials prompt or CMS writes.
-5. Test **Expand** on a phone where native fullscreen is unavailable. Check the separate tab as well as the embedded game. In browser developer tools, Network should show a successful GET ending in `/_functions/taiyaki` from both views. A direct address-bar visit may return 403 because it lacks the game origin.
-6. If the trophy stays offline, check the published URL, collection IDs, Wix logs and request Origin. A 403 suggests an origin mismatch, a 404 suggests the wrong URL or unpublished code, and a 503 can indicate a CMS problem. Stop here until reads work in both views.
+| Role | View | Add | Update | Delete |
+| --- | --- | --- | --- | --- |
+| Admin | Yes | Yes | Yes | Yes |
+| Everyone, members and item creators | No | No | No | No |
+| Other selectable collaborator roles | No | No | No | No |
 
-## 4. Test writes and moderation
+Save, reopen and check all four columns. Administrators retain full access. Review any custom collaborator roles. If Sandbox is enabled, confirm the fields and permissions in **Live**. Avoid connecting a page dataset or public form. The backend reads and writes the private collections for the game. See [Wix's collection permission instructions](https://support.wix.com/en/article/cms-changing-your-collection-permissions).
 
-After the read checks pass and the owner approves, change only the backend setting to `const writesEnabled = true;` and publish the backend again. Refresh the game.
+## 3. Install the two Velo files
 
-- Score at least one point, save three letters, then open the board on another device. Check that the same row appears after refresh. The Network panel should show a successful POST and, when needed, a 204 OPTIONS preflight.
-- Check two equal scores and two players competing for tenth. The earlier server creation time wins ties, with item ID breaking identical timestamps. Identical initials are allowed. A score tied with tenth cannot displace it.
-- All three-letter combinations are accepted. The site owner decides which entries to hide or delete in the CMS. Verify the private collections still deny direct visitor access. The public response contains initials, points, a highlight position and write availability.
-- Turn off connectivity before finishing a round. Check that the game still works and no new entry is offered. Separately, disconnect **after** the initials prompt opens and press Save. Reconnect in the same browser within 20 minutes. Check that only one row appears, even after a reload. A browser can partition storage between the embed and the separate tab. Reopen the same view for pending saves. Confirmed results are shared.
-- In **CMS → TaiyakiScores → Live**, find the exact row using initials, score and creation date. Check **hidden** and save. Reopen the board to verify removal. Uncheck to undo. For permanent deletion, delete just that row with the hook installed. [Wix runs beforeRemove for CMS deletion](https://dev.wix.com/docs/velo/events-service-plugins/data/hooks/wix-data-hooks/before-remove). Confirm a matching ID appears in TaiyakiGuards. Do not clear that collection, bypass hooks or bulk-replace data. Test a lost confirmation followed by removal and retry. The entry must remain absent.
-- One valid submission attempt per IP per five-second time bucket is allowed. Players sharing a connection may see queued saves. The browser retries temporary failures for up to 20 minutes from the first attempt. Closing a tab with storage blocked loses queued saves. The server rechecks rank, validates three letters and accepts whole scores from 1 through 999999. A client-reported score cannot prove a game was played. Browser origin checks do not authenticate players.
-- Old displaced scores and guard records are cleaned on later submissions after 21 minutes. Hidden entries remain for review. Monitor capacity, and remove only identified test rows.
+### A. HTTP functions
 
-## 5. Release or roll back
+1. In the code sidebar, open **Public & Backend** or **Backend**. If **http-functions.js** exists, open it. Otherwise choose **+** beside Backend → **Expose site API**. Wix creates the file. See [Wix's HTTP function instructions](https://dev.wix.com/docs/develop-websites/articles/coding-with-velo/integrations/exposing-services/write-an-http-function).
+2. In a newly generated file, replace the sample code with the complete contents of **http-functions.js** from the package. For an existing file, keep its unrelated code and combine imports only once. If you already have a function named get_taiyaki, post_taiyaki or options_taiyaki, have the maintainer reconcile it before publishing.
+3. Keep this line exactly as supplied for the first publication.
 
-After the owner approves release, replace just the existing game embed with the tested Wix HTML. Publish and repeat the phone-to-desktop test. Verify music, chimes, rotation, replay and scrolling at the smallest embed size.
+```js
+const writesEnabled = false;
+```
 
-To stop accepting scores, set `writesEnabled` back to false and publish. To restore the previous game, paste the saved HTML back into the original embed, apply and publish. Keep both private collections and the deletion hook intact. Pending clients can still retry until their original deadline. Leave writes off for at least 20 minutes if those attempts should expire.
+### B. Deletion hook
+
+1. In the **Databases** section of the code sidebar, hover over **TaiyakiScores**. Select **More Actions (…) → Add/Remove Hooks**. Choose **beforeRemove** and then **Add & Edit Code**. Wix opens **Backend → data.js**. See [Wix's data hook instructions](https://dev.wix.com/docs/develop-websites/articles/databases/wix-data/hooks/using-data-hooks).
+2. Replace only the generated placeholder for this hook with the supplied implementation in **data.js**. In a new file containing only the template, replace the whole file. Keep any existing hooks and include the wix-data import only once. There should be exactly one exported function named **TaiyakiScores_beforeRemove**.
+3. Save both files and resolve any editor errors. They belong in **Backend**. Leave page code, masterPage.js, public scripts and web modules alone. The files use Wix Data, Wix HTTP Functions and Node's built-in crypto module.
+
+### Check the two addresses
+
+The supplied files already target Local Konbini. The two addresses have different jobs.
+
+| Setting | Expected value |
+| --- | --- |
+| Game request destination | `https://localkonbini.wixsite.com/localkonbini/_functions/taiyaki` |
+| Allowed game origin in http-functions.js | `https://localkonbini-wixsite-com.filesusr.com` |
+
+The origin is the address Wix uses to serve the embedded HTML. Both the embed and the fallback tab sent that origin during Chrome testing with the new game temporarily substituted. Confirm it on the published test page. Never use a wildcard or allow the literal origin `null`.
+
+## 4. Publish a read-only test
+
+1. On the blank test page, choose **Add Elements → Embed Code → Popular Embeds → Embed HTML**. Choose **Enter Code**, select **Code** and paste all of **taiyaki-wix.html**. Choose **Apply** or **Update**. See [Wix's embed instructions](https://support.wix.com/en/article/wix-editor-embedding-a-site-or-a-widget).
+2. Size the element for desktop and mobile. Check the smallest mobile view at about 344 × 172 pixels. Give the embed an accessible title such as Taiyaki Hop.
+3. Save and publish when ready. This publishes the backend as well. Editor Preview and opening the HTML directly on your computer cannot verify the published connection.
+4. Open the published test page in a private browser window while signed out. Wait for the trophy to become available. Select it. **Expected result** — an empty Top 10 with a **Read-only** message. Finish a round with a point. No initials prompt or score write should occur.
+5. Try **Expand** on a phone. Where native fullscreen is supported, check it and return. On a browser where the game opens in a separate tab, check the trophy in that tab too. If a social app blocks the tab, open the page in Safari or Chrome.
+
+**Stop here if either game view stays offline.** Work through the troubleshooting table. Keep both collections private.
+
+## 5. Enable saves and test across devices
+
+Once both views pass, open **Backend → http-functions.js**. Change just the switch below, save and publish again. This enables saves across this site's endpoint. You do not need to paste the game again.
+
+```js
+const writesEnabled = true;
+```
+
+Reload the published test page. Use a few identifiable test runs. Record the initials, score, time and CMS item ID so you can remove just those rows later.
+
+| Check | Expected result |
+| --- | --- |
+| Finish with zero points | No initials prompt |
+| Earn one point on an empty board | Three letter selectors appear. Choose letters and select Save Score. Only the new row is teal. |
+| Refresh and open the trophy on a second device | Both devices show the same saved score. Confirm the row in Live → TaiyakiScores. |
+| Save the same initials and score twice | Two distinct rows appear, earlier submission first. Only the new one is highlighted. |
+| Fill ten spots and tie tenth | No prompt for a tie with tenth. A higher score can displace the last row. |
+| Two people compete for tenth | Refresh both boards. Both should show the same Top 10. A delayed submission may lose its place. |
+| Lose connectivity before the round ends | Gameplay and Start Over work. No new offline score prompt appears. |
+| Lose connectivity after the initials prompt opens | Press Save, then reconnect within 20 minutes in the same browser view. The queued run should appear once, even after a reload. An active round should continue uninterrupted. |
+| Play in the phone's separate tab | Verify that a new score appears on a laptop after reopening its trophy. |
+
+A browser may keep different local storage for the embedded view and the separate tab. Reopen the same view for a pending save. Confirmed scores are shared. With storage blocked, leave the tab open. Retries expire 20 minutes after the first attempt, including time spent away. Reloading does not extend the deadline.
+
+## 6. Moderate individual scores
+
+All three-letter A–Z combinations are accepted. The site owner decides which entries to remove. No moderation controls appear in the game.
+
+1. Open **CMS → TaiyakiScores → Live**. If you see only one collection view, use the published collection. Show the system ID and creation date columns if needed. Identify the row by ID, initials, points and time. Multiple people can have identical initials and scores.
+2. **Hide temporarily** by checking the row's **Hidden** field. Save and reopen the trophy. Uncheck to restore the row if it still qualifies.
+3. **Delete permanently** by selecting just that row, choosing **Delete** and confirming. With the hook installed, a marker with the same ID appears in **TaiyakiGuards**. Check that the score stays absent after refresh. [Wix runs beforeRemove for individual CMS deletions](https://dev.wix.com/docs/velo/events-service-plugins/data/hooks/wix-data-hooks/before-remove).
+4. Before release, test hiding and deleting an identified test score. If the deletion marker is missing, use **Hidden** for moderation until the hook is fixed. If deletion fails, check the guard collection ID, available capacity and Wix logs.
+
+Avoid clearing TaiyakiGuards, bulk-replacing collections or bypassing hooks. The backend removes old guards and displaced visible scores in batches on later submissions once they are over 21 minutes old. Hidden scores stay available for review. A guard with an ID starting with `r-` is a rate-limit record.
+
+## 7. Release and rollback
+
+**Release** — After the tests pass, remove only your identified test scores. Select the existing game embed → **Edit Code**. Replace its contents with the exact HTML from the successful test page. Keep the original placement and size. Remove the temporary page when finished and publish. Test the live game signed out on a phone and computer. Verify scoring, sound, music, restart, scrolling, rotation, fullscreen and the separate tab.
+
+**Pause submissions** — Change writesEnabled back to false and publish. Refresh the game to confirm **Read-only**. Previously queued clients may still retry until their original deadlines. Leave writes disabled for at least 20 minutes if those pending attempts should expire.
+
+**Restore the previous game** — Paste the saved original embed HTML back into the existing element, restore its size and publish. Check the public page in a fresh browser window. Keep the private collections and deletion hook intact. Rolling back the embed does not erase scores.
+
+## Troubleshooting
+
+For a quick check in desktop Chrome, open the published game page. Right-click → **Inspect → Network**. Filter for `_functions/taiyaki`, reload and select the trophy. Click a request → **Headers** to see its status and the **Origin** under Request Headers. Repeat in the separate tab if it opens. Opening the API address directly may return 403 because the address bar does not send the game's origin.
+
+| Symptom | What to check |
+| --- | --- |
+| No trophy or only local scores | Confirm the full Wix HTML was pasted, applied and published. A local-only build makes no leaderboard requests. |
+| Offline, 403 or a CORS error | Compare the request Origin with gameOrigin in the backend. Verify the exact Wix-hosted origin before changing it. Keep the permissions private. |
+| 404 | Check the site path, the filename http-functions.js and the exported function names. Publish the backend and retry. |
+| Read works but saving fails | A successful read returns GET 200. Saving normally returns POST 200 and may first show OPTIONS 204. Check writesEnabled, the guard collection and Wix logs. |
+| 400, 415 or 422 | The submission format was rejected. Check that the supplied HTML and backend are the matching versions. |
+| 409 or score no longer qualifies | Reopen the trophy. The board may have changed or the run may already have been removed. |
+| 429 or queued score | Players on the same network may share the five-second submission limit. Leave the game open for an automatic retry. Check site quotas if this continues. |
+| 503 | Writes may still be disabled. Check CMS IDs, field keys, backend errors, available capacity and published code. |
+| Embed works but the separate tab fails | Confirm the phone opened the new game HTML. Compare the Origin in both views. Check popup restrictions and try a normal browser. |
+
+If the problem continues, send the maintainer the page URL, device, browser, approximate time, affected view, request status and a screenshot of the error. Leave cookies, authorization headers and other private information out.
+
+## Maintenance notes
+
+The server accepts integer scores from 1 through 999999. It sorts by score, then Wix creation time, then run ID for identical timestamps. It rechecks rank on submission. Each run has a unique ID to prevent duplicate saves. Public responses contain initials, points, a highlight position and write availability. The game accepts one valid submission attempt per IP per five-second time bucket. An anonymous browser score cannot prove how the points were earned. Origin checks restrict browsers and do not authenticate individual players.
+
+**Changing sites** — A custom domain, renamed site or duplicate can change the endpoint or origin. Ask the maintainer to verify both, update leaderboardURL in [src/wix-scores.js](src/wix-scores.js) and gameOrigin in the backend as needed, and run `node build.mjs --wix` from the full repository. Repeat the read-only test before enabling writes on the new site.
