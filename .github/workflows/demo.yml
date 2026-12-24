@@ -1,0 +1,88 @@
+name: Build both editions and publish offline demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-offline-demo
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Build and test both editions
+        run: |
+          node build.mjs
+          node build.mjs --wix
+          node --test tests/engine.cjs tests/leaderboard.cjs tests/wix.cjs
+          grep -Fq 'taiyaki.local.top10.v1' dist/taiyaki.html
+          grep -Fq '/_functions/taiyaki' dist/taiyaki-wix.html
+          if grep -Eq '/_functions/|wixsite\.com' dist/taiyaki.html; then
+            echo 'Unexpected Wix endpoint in offline game'
+            exit 1
+          fi
+
+      - name: Test in Chrome with Wix requests intercepted
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          NODE_PATH: ${{ runner.temp }}/browser/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts playwright@1.56.1
+          python3 -m http.server 5173 --bind 127.0.0.1 --directory dist &
+          trap 'kill $!' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:5173/ -o /dev/null
+          node tests/browser.cjs
+          node tests/wix-browser.cjs
+          node tests/performance.cjs
+
+      # Push with the checkout token so bot commits cannot start another run.
+      - name: Commit changed builds to main
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add dist/taiyaki.html dist/taiyaki-wix.html dist/demo.html
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh Taiyaki Hop builds'
+            git push origin HEAD:main
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          ref: gh-pages
+          path: site
+      - name: Sync only the offline game
+        id: sync
+        working-directory: site
+        run: |
+          cp ../dist/taiyaki.html index.html
+          touch .nojekyll
+          git add index.html .nojekyll
+          test "$(git ls-files)" = "$(printf '.nojekyll\nindex.html')"
+          if ! git diff --cached --quiet; then
+            git commit -m "Update offline demo from $(git -C .. rev-parse --short HEAD)"
+            git push origin HEAD:gh-pages
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      # Bot pushes also skip automatic Pages builds. Keep deployment on gh-pages.
+      - name: Request a Pages build
+        if: steps.sync.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

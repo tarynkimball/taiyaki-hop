@@ -26,6 +26,16 @@ python3 -m http.server 5173 --bind 127.0.0.1 --directory dist
 
 Rebuild and refresh after editing. Stop the server with Ctrl+C. The local server only listens on this computer.
 
+## Automated builds and GitHub Pages
+
+Push source changes to `main`. [The demo workflow](.github/workflows/demo.yml) builds the offline game with `node build.mjs` and the Wix edition with `node build.mjs --wix`. It runs the engine, leaderboard, simulated Wix, browser and performance checks before publishing. Browser checks use a local server and intercept Wix requests.
+
+The workflow commits changes to `dist/taiyaki.html`, `dist/taiyaki-wix.html` and the local preview `dist/demo.html` on `main`. Pull the bot commit before your next push. The built-in GitHub token prevents recursive runs.
+
+Only the offline game goes to [GitHub Pages](https://tarynkimball.github.io/taiyaki-hop/). Keep Pages configured to publish from the root of `gh-pages`, which contains only `index.html` and `.nojekyll`. The workflow checks for local scores and rejects Wix endpoints before copying the game. It explicitly requests a Pages build after changes because bot pushes skip automatic deployment. GitHub handles deployment under the existing `github-pages` environment rules. Wix deployment remains manual per [WIX.md](WIX.md).
+
+To retry or republish unchanged HTML, open [Actions](https://github.com/tarynkimball/taiyaki-hop/actions/workflows/demo.yml), select **Run workflow**, and choose `main`. Runs are serialized and check out the latest `main`. Check the separate **pages build and deployment** run for the deployment result.
+
 ## Source guide
 
 Edit the source files below and run `node build.mjs` to regenerate `dist/`. The page loads seven scripts in order. The engine owns round state, the renderer reads it, the audio layer plays cues, and the controller connects those parts to browser events.

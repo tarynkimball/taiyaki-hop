@@ -1,5 +1,7 @@
 # Taiyaki Hop
 
+**[Play Taiyaki Hop in your browser](https://tarynkimball.github.io/taiyaki-hop/)** · Scores stay in this browser.
+
 This project is just for me to experiment using AI through a whole workflow from ideation, planning to implementation.
 
 ## Play locally
