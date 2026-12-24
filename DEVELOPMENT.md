@@ -32,7 +32,7 @@ Push source changes to `main`. [The demo workflow](.github/workflows/demo.yml) b
 
 The workflow commits changes to `dist/taiyaki.html`, `dist/taiyaki-wix.html` and the local preview `dist/demo.html` on `main`. Pull the bot commit before your next push. The built-in GitHub token prevents recursive runs.
 
-Only the offline game goes to [GitHub Pages](https://tarynkimball.github.io/taiyaki-hop/). Keep Pages configured to publish from the root of `gh-pages`, which contains only `index.html` and `.nojekyll`. The workflow checks for local scores and rejects Wix endpoints before copying the game. It explicitly requests a Pages build after changes because bot pushes skip automatic deployment. GitHub handles deployment under the existing `github-pages` environment rules. Wix deployment remains manual per [WIX.md](WIX.md).
+Only the offline game goes to [GitHub Pages](https://tarynkimball.github.io/taiyaki-hop/). Keep Pages configured to publish from the root of `gh-pages`, which contains only `index.html` and `.nojekyll`. The workflow checks for local scores and rejects Wix endpoints before copying the game. It waits up to 20 seconds for a Pages run on the new commit and requests a build if none appears. It waits for deployment to finish before releasing the next run. GitHub handles deployment under the existing `github-pages` environment rules. Wix deployment remains manual per [WIX.md](WIX.md).
 
 To retry or republish unchanged HTML, open [Actions](https://github.com/tarynkimball/taiyaki-hop/actions/workflows/demo.yml), select **Run workflow**, and choose `main`. Runs are serialized and check out the latest `main`. Check the separate **pages build and deployment** run for the deployment result.
 

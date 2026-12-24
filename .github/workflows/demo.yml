@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
   pages: write
 
@@ -80,9 +81,50 @@ jobs:
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
 
-      # Bot pushes also skip automatic Pages builds. Keep deployment on gh-pages.
-      - name: Request a Pages build
+      - name: Ensure Pages deploys the offline commit
         if: steps.sync.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          CHANGED: ${{ steps.sync.outputs.changed }}
+        run: |
+          sha=$(git -C site rev-parse HEAD)
+          repo="repos/$GITHUB_REPOSITORY"
+          pages_run() {
+            gh api "$repo/actions/runs?head_sha=$sha" --jq '
+              [.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment")]
+              | max_by(.id) | if . then [.id, (.conclusion // .status)] | @tsv else empty end'
+          }
+
+          # Allow branch publication to start before requesting a fallback build.
+          # An unchanged manual dispatch must get a fresh run for the same SHA.
+          previous=""
+          if [[ "$CHANGED" == true ]]; then
+            for attempt in {1..4}; do
+              sleep 5
+              run=$(pages_run)
+              if [[ -n "$run" ]]; then break; fi
+            done
+          else
+            run=$(pages_run)
+            previous=$(cut -f1 <<< "$run")
+            run=""
+          fi
+          if [[ -z "$run" ]]; then
+            gh api --method POST "$repo/pages/builds"
+          fi
+
+          # Hold the concurrency group until the protected Pages deployment ends.
+          for attempt in {1..60}; do
+            run=$(pages_run)
+            read -r id status <<< "$run"
+            if [[ -n "$id" && "$id" != "$previous" ]]; then
+              echo "Pages run $id: $status"
+              case "$status" in
+                success) exit 0 ;;
+                failure|timed_out|action_required) exit 1 ;;
+              esac
+            fi
+            sleep 5
+          done
+          echo 'Timed out waiting for Pages deployment'
+          exit 1
