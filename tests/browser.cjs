@@ -11,11 +11,12 @@ console.log('Screenshots', screenshots);
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   try {
     const base = 'http://127.0.0.1:5173/';
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       hasTouch: true,
       isMobile: true,
     });
+    const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', (route) => {
@@ -159,6 +160,7 @@ console.log('Screenshots', screenshots);
     assert.equal(await page.evaluate(() => effectsGain.gain.value), 0);
     await page.tap('#sound');
     assert.equal(await musicPaused(), false);
+    await checkArcade(page, base, screenshots);
     assert.deepEqual(errors, []);
     console.log(
       'PASS: local-only loads, embed and return, touch, pause, resume, restart, keyboard, mouse, fullscreen, mute, sound and flavors',
@@ -167,3 +169,159 @@ console.log('Screenshots', screenshots);
     await browser.close();
   }
 })();
+
+// Use the real landing transition without requiring a long skill run.
+async function land(view, score) {
+  await view.locator('#game').evaluate((_, score) => {
+    round.reset();
+    round.score = score;
+    round.y = 660;
+    updateUI();
+  }, score);
+  await view.locator('.over').waitFor();
+}
+
+async function checkPanel(view) {
+  const visible = await view.locator('#arcade section').evaluate((panel) => {
+    const rect = panel.getBoundingClientRect();
+    return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+  });
+  assert.ok(visible, 'entire panel fits');
+}
+
+async function checkArcade(page, base, screenshots) {
+  await page.goto(base + 'demo.html');
+  await page.locator('iframe').evaluate((element) => {
+    element.style.cssText = 'width:344px;height:172px';
+    element.scrollIntoView({ block: 'center' });
+  });
+  const frame = page.frameLocator('iframe');
+  await frame.locator('#trophy').tap();
+  await checkPanel(frame);
+  await frame.locator('#closeBoard').tap();
+  await frame.locator('#start').tap();
+  assert.ok(await frame.locator('#trophy').isHidden());
+  await land(frame, 42);
+  const first = '#letters div:first-child button:nth-child(2)';
+  await frame.locator(first).waitFor();
+  await checkPanel(frame);
+  const rect = await frame.locator(first).boundingBox();
+  const client = await page.context().newCDPSession(page);
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  async function swipe(distance, expected) {
+    for (const [type, touchPoints] of [
+      ['touchStart', [{ x, y }]],
+      ['touchMove', [{ x, y: y + distance }]],
+      ['touchEnd', []],
+    ]) await client.send('Input.dispatchTouchEvent', { type, touchPoints });
+    assert.equal(await frame.locator(first).textContent(), expected);
+  }
+  await swipe(-23, 'Z');
+  await swipe(23, 'A');
+  await swipe(23, 'B');
+  await client.detach();
+  await frame.locator('#letters div:first-child button:first-child').tap();
+  await frame.locator(first).filter({ hasText: 'A' }).waitFor();
+  assert.equal(await frame.locator(first).textContent(), 'A');
+  await frame.locator('#letters div:first-child button:first-child').tap();
+  assert.equal(await frame.locator(first).textContent(), 'Z');
+  assert.match(await frame.locator('#boardTitle').textContent(), /42/);
+  await checkPanel(frame);
+  await page.keyboard.type('tai');
+  await frame.locator('#saveScore').tap();
+  await frame.locator('[aria-current]').waitFor();
+  await checkPanel(frame);
+  await frame.locator('#arcade').screenshot({ path: join(screenshots, 'small-board.png') });
+  await frame.locator('#closeBoard').tap();
+  await frame.locator('#start:focus').waitFor();
+  await frame.locator('#mode').tap();
+  await page.waitForURL('**/taiyaki.html?demo');
+  await page.tap('#trophy');
+  assert.equal(await page.textContent('#standings li'), '1TAI42');
+  await page.tap('#replay');
+  assert.equal(await page.evaluate(() => round.state), 'play');
+  await land(page, 42);
+  await page.waitForSelector(first);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.textContent(first), 'Z');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.textContent('#letters'), 'ZBA');
+  await page.keyboard.type('tai');
+  await checkPanel(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await checkPanel(page);
+  assert.equal(await page.textContent('#letters'), 'TAI');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('li[aria-current]');
+  assert.deepEqual(await page.locator('li[aria-current]').allTextContents(), ['2TAI42']);
+  await checkPanel(page);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#start:focus');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.tap('#rotate');
+  await page.tap('#trophy');
+  await checkPanel(page);
+  await page.tap('#closeBoard');
+  await page.tap('#rotate');
+  await page.goto(base + 'taiyaki.html');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.click('#mode');
+  await page.waitForFunction(() => !!document.fullscreenElement);
+  await land(page, 1);
+  await page.click('#letters div:first-child button:last-child');
+  await page.evaluate(() => document.exitFullscreen());
+  assert.equal(await page.textContent(first), 'B');
+  await page.click('#saveScore');
+  await page.waitForSelector('li[aria-current]');
+  await checkPanel(page);
+  await page.click('#closeBoard');
+  await page.click('#mode');
+  await page.waitForFunction(() => !!document.fullscreenElement);
+  assert.ok(await page.isHidden('#arcade'));
+  await page.click('#mode');
+  await page.reload();
+  await page.click('#trophy');
+  assert.equal(await page.textContent('li:nth-child(3)'), '3BAA1');
+  await page.click('#closeBoard');
+  await land(page, 0);
+  assert.ok(await page.isHidden('#arcade'));
+
+  const other = await page.context().newPage();
+  try {
+    await other.goto(base + 'taiyaki.html');
+    await other.waitForSelector('#start:enabled');
+    await Promise.all([page, other].map(async (tab) => {
+      await land(tab, 5);
+      await tab.waitForSelector('#entry');
+      await tab.evaluate(() => {
+        document.querySelector('#saveScore').click();
+        document.querySelector('#saveScore').click();
+      });
+      await tab.waitForSelector('li[aria-current]');
+    }));
+    assert.deepEqual(await page.evaluate(() => new LocalLeaderboard().read().map((r) => r.score)),
+      [42, 42, 5, 5, 1]);
+  } finally {
+    await other.close();
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw Error('blocked'); } });
+  });
+  await page.reload();
+  await page.waitForSelector('#start:enabled');
+  await page.setViewportSize({ width: 344, height: 172 });
+  await page.context().setOffline(true);
+  await land(page, 1);
+  await page.click('#saveScore');
+  await page.waitForSelector('li[aria-current]');
+  assert.match(await page.textContent('#boardMessage'), /reload/);
+  await checkPanel(page);
+  await page.click('#replay');
+  assert.equal(await page.evaluate(() => round.state), 'play');
+  await page.context().setOffline(false);
+  console.log('PASS: arcade controls, compact embed, rotation, fullscreen, reload, concurrent tabs and session fallback');
+}

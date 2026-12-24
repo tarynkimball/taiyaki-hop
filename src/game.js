@@ -15,15 +15,16 @@ const returnToDemo = !embedded && params.has('demo');
 const inlineDemo = embedded && params.has('inlineDemo');
 const rotateButton = $('#rotate');
 const portraitViewport = matchMedia('(orientation: portrait)');
-const touch = matchMedia('(pointer:coarse)').matches;
+const statusDisplay = $('#status');
 const scoreDisplay = $('#score');
 const originalTitle = [...title.childNodes];
 const hint = $('#hint');
 const actions = $('#actions');
 const startLabel = $('#start span');
 const modeIcon = $('#mode path');
-hint.textContent = touch ? 'Tap to jump' : 'Tap, click or press Space to jump';
+if (matchMedia('(pointer:coarse)').matches) hint.textContent = 'Tap to jump';
 
+const arcade = createArcade(activate, new ScoreStore());
 let width, height, portrait;
 let dirty = true,
   painted = 0;
@@ -60,6 +61,7 @@ function setRotation(rotated) {
 function updateModeButton() {
   const fullscreen = !!document.fullscreenElement;
   const menu = round.state === 'idle' || round.state === 'over';
+  arcade.trophy.hidden = !menu;
   mode.hidden = !menu || !(embedded || returnToDemo || fullscreen || document.fullscreenEnabled);
   const back = returnToDemo || fullscreen;
   mode.title = back ? 'Return to smaller view' : 'Expand game';
@@ -87,23 +89,15 @@ function openGamePage() {
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = 'Open game in browser';
-  $('#status').replaceChildren(link);
+  statusDisplay.replaceChildren(link);
 }
 
 async function switchView() {
-  $('#status').replaceChildren();
-  if (inlineDemo) {
-    parent.postMessage('taiyaki-expand', location.protocol === 'file:' ? '*' : location.origin);
-    return;
-  }
-  if (returnToDemo) {
-    location.href = './demo.html';
-    return;
-  }
-  if (document.fullscreenElement) {
-    await document.exitFullscreen();
-    return;
-  }
+  statusDisplay.replaceChildren();
+  if (inlineDemo)
+    return parent.postMessage('taiyaki-expand', location.protocol === 'file:' ? '*' : location.origin);
+  if (returnToDemo) return location.assign('./demo.html');
+  if (document.fullscreenElement) return document.exitFullscreen();
   if (document.fullscreenEnabled) {
     try {
       await document.documentElement.requestFullscreen();
@@ -113,14 +107,14 @@ async function switchView() {
     }
   }
   if (embedded) openGamePage();
-  else $('#status').textContent = 'Fullscreen unavailable';
+  else statusDisplay.textContent = 'Fullscreen unavailable';
 }
 
 // Only states with a visible menu need a heading and button label.
 const menus = {
   idle: [originalTitle, 'Start'],
-  paused: ['Paused', 'Resume'],
-  over: ['Game Over', 'Start Over'],
+  paused: [['Paused'], 'Resume'],
+  over: [['Game Over'], 'Start Over'],
 };
 function updateUI() {
   dirty = true;
@@ -132,8 +126,7 @@ function updateUI() {
   actions.hidden = title.hidden = !menu;
   if (menu) {
     const [heading, label] = menu;
-    if (round.state === 'idle') title.replaceChildren(...originalTitle);
-    else title.textContent = heading;
+    title.replaceChildren(...heading);
     startLabel.textContent = label;
     hint.hidden = round.state !== 'idle';
   }
@@ -142,13 +135,18 @@ function updateUI() {
 
 // Route all player inputs through the same action to avoid double jumps.
 function activate() {
-  if (start.disabled || round.state === 'fall') return;
-  $('#status').replaceChildren();
-  const playing = round.state === 'play';
-  if (playing || round.state === 'paused') round.jump();
-  else round.reset();
+  if (round.state === 'play') {
+    round.jump();
+    return hopSound();
+  }
+  if (start.disabled || round.state === 'fall' || arcade.dialog.open) return;
+  statusDisplay.replaceChildren();
+  if (round.state === 'paused') round.jump();
+  else {
+    arcade.leave();
+    round.reset();
+  }
   hopSound();
-  if (playing) return;
   previous = 0;
   accumulator = 0;
   game.focus({ preventScroll: true });
@@ -180,15 +178,7 @@ window.addEventListener('orientationchange', pause);
 document.addEventListener('fullscreenchange', updateUI);
 start.onclick = activate;
 game.addEventListener('keydown', (e) => {
-  if (
-    e.code !== 'Space' ||
-    e.target === mode ||
-    e.target === rotateButton ||
-    e.target.closest('a') ||
-    e.target === soundButton ||
-    e.target === musicButton
-  )
-    return;
+  if (e.code !== 'Space' || (e.target !== game && e.target !== start)) return;
   e.preventDefault();
   if (e.repeat) return;
   activate();
@@ -216,7 +206,15 @@ function advance(now) {
   }
   // Only the first impact leaves play. Falling into the ground stays silent.
   if (state === 'play' && (round.state === 'fall' || round.state === 'over')) playCue('landing');
-  if (round.state !== state) updateUI();
+  if (round.state !== state) {
+    updateUI();
+    if (round.state === 'over') {
+      const score = round.score;
+      setTimeout(() => {
+        if (round.state === 'over') arcade.offer(score);
+      }, 0);
+    }
+  }
 }
 
 function frame(now) {
@@ -242,5 +240,5 @@ Promise.all([fish.decode(), flavors.decode(), shops.decode(), document.fonts.rea
     frame(performance.now());
   })
   .catch(() => {
-    $('#status').textContent = 'Artwork unavailable. Reload to retry.';
+    statusDisplay.textContent = 'Artwork unavailable. Reload to retry.';
   });

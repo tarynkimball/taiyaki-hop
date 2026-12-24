@@ -28,7 +28,7 @@ Rebuild and refresh after editing. Stop the server with Ctrl+C. The local server
 
 ## Source guide
 
-Edit the source files below and run `node build.mjs` to regenerate `dist/`. The page loads four scripts in order. The engine owns round state, the renderer reads it, the audio layer plays cues, and the controller connects those parts to browser events.
+Edit the source files below and run `node build.mjs` to regenerate `dist/`. The page loads seven scripts in order. The engine owns round state, the renderer reads it, the audio layer plays cues, and the controller connects those parts to browser events.
 
 For a gameplay change, start with `Round.step()` in the engine. For a visual change, start with `drawTitle()` or `drawRound()` in the renderer. The controller handles timing in `advance()` and maps input to a jump or restart in `activate()`.
 
@@ -36,20 +36,26 @@ For a gameplay change, start with `Round.step()` in the engine. For a visual cha
 - src/engine.js defines the 120 Hz simulation, collision shapes, scoring and generation. Tune movement and spacing in rules. The odds function uses the score when generating each new pair. Every narrow opening forces a standard one next.
 - src/art.js draws the four coat patterns, clouds, moving neighborhood, and transparent sprites. Fish and shop artwork were generated from the supplied references and approved concept. The sprite sheet contains the flying pastry above the broken one.
 - src/sound.js synthesizes the rising hop, a small chime for each point and a descending bubble sound on the first paw or ground impact. assets/flavors.webp contains the four new fillings in two rows.
+- src/leaderboard.js validates scores and initials. src/local-scores.js ranks ties in submission order and stores ten rows in `taiyaki.local.top10.v1`. All three-letter combinations are allowed. The site owner handles moderation in Wix CMS. To reset test scores, remove just this key from the browser’s local storage and reload.
+- src/arcade.js handles the modal, focus, swipes, keyboard input and highlighting by insertion position. Saves recheck the latest board and use Web Locks where available to serialize tabs. Without Web Locks, simultaneous local writes can overwrite one another. This local board works offline and has no server or retry queue.
+- Run `node build.mjs --wix` to substitute src/wix-scores.js for the local store and build dist/taiyaki-wix.html. Run both build commands after shared edits. The Wix client checks standings at game over, queues failed submissions with fixed deadlines and discards stale screen responses. See [WIX.md](WIX.md) for the deployment gates and server limits.
 - src/game.js handles controls, resizing, rotation and rendering. The game uses a 720-unit design height, extending the sky and ground on very tall screens. Wide screens cap forward visibility to limit additional obstacles.
 - build.mjs inlines artwork, styles, scripts, and the Fredoka Bold font with its SIL Open Font License from assets/OFL.txt.
 - demo.html is a local host page. Only the local preview uses the inlineDemo message bridge. Wix uses native fullscreen or opens the current embed URL in its own tab.
 
 ## Verification
 
-Run the simulation suite with `node tests/engine.cjs`. For the optional browser suite, make Playwright and its Chromium browser available and start the local server above. Then run `node tests/browser.cjs`. Set CHROME_PATH to use a local Chrome executable. Browser tests save temporary screenshots in a unique temporary folder printed at startup.
+Run the simulation and ranking suites with `node --test tests/engine.cjs tests/leaderboard.cjs`. For the optional browser suite, make Playwright and its Chromium browser available and start the local server above. Then run `node tests/browser.cjs`. Set CHROME_PATH to use a local Chrome executable. Browser tests save temporary screenshots in a unique temporary folder printed at startup.
+
+Run `node tests/wix.cjs` for simulated CMS, moderation, retry timing and build isolation. With the preview server running, `node tests/wix-browser.cjs` intercepts Wix requests in Chrome to check outages, reloads and delayed responses. These tests do not verify published Wix behavior.
 
 Results for the standalone build:
 
+- Six leaderboard tests cover qualification, duplicate initials, ties, initials format, reloads and unavailable or malformed storage. The browser suite also checks the 344 × 172 iframe, portrait and landscape, manual rotation, fullscreen, touch swipes, keyboard, mouse, replay, highlight, storage fallback and two tabs.
 - Six simulation tests passed. Covered filling selection, ceiling and ground, paw impacts, scoring, resets, pause, difficulty thresholds, coat selection and long runs through extreme gap sequences.
 - Headless Chrome passed local-only loading, embedded navigation, simulated touch, orientation changes, resume, restart, keyboard, mouse, fullscreen, sound, mute and filling checks.
 - Visually checked Firefox rendering of the embedded start screen and Chrome portrait, desktop, landscape, pause and results layouts.
-- The updated code was tested in a Chrome preview of the live Wix layout using local HTML substitution. Physical devices and mobile Safari still need testing. On real phones, check page scrolling before Start, tap latency, repeated rotation with a nonzero score, and that the ground and controls remain visible with browser bars open.
+- The pre-leaderboard game was tested in a Chrome preview of the live Wix layout using local HTML substitution. Physical devices and mobile Safari still need testing. On real phones, check page scrolling before Start, tap latency, repeated rotation with a nonzero score, and that the ground and controls remain visible with browser bars open.
 
 ## Performance check
 
